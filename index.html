@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Stream WebSocket + Détection</title>
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+    <style>
+        body { background-color: #1e1e2e; color: #cdd6f4; font-family: sans-serif; text-align: center; }
+        .container { position: relative; display: inline-block; margin-top: 20px; }
+        img { border: 4px solid #a6e3a1; border-radius: 8px; max-width: 100%; }
+        canvas { position: absolute; top: 0; left: 0; }
+        button { padding: 10px 20px; margin: 20px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h1>Détection Simple</h1>
+    <button onclick="connecterWS()">Lancer la vidéo</button>
+    <div id="status">Chargement de l'IA...</div>
+    
+    <div class="container">
+        <img id="live-image" style="display:none">
+        <canvas id="overlay"></canvas>
+    </div>
+
+    <script>
+        let ws;
+        const img = document.getElementById('live-image');
+        const canvas = document.getElementById('overlay');
+        const statusDiv = document.getElementById('status');
+        const WS_URL = 'ws://172.29.19.58:3000';
+
+        // 1. Charger l'IA au plus simple
+        async function initIA() {
+            // On charge les modèles depuis un dépôt public pour ne pas s'embêter en local
+            const modelURL = 'https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
+            await faceapi.nets.tinyFaceDetector.loadFromUri(modelURL);
+            statusDiv.innerText = "IA Prête !";
+        }
+        initIA();
+
+        // 2. Détection et dessin
+        async function detect() {
+            if (!img.complete) return;
+            
+            // On ajuste le canvas à la taille de l'image
+            canvas.width = img.width;
+            canvas.height = img.height;
+
+            const faces = await faceapi.detectAllFaces(img, new faceapi.TinyFaceDetectorOptions());
+            
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#00ff00'; // Vert
+            ctx.lineWidth = 3;
+
+            faces.forEach(face => {
+                ctx.strokeRect(face.box.x, face.box.y, face.box.width, face.box.height);
+            });
+        }
+
+        function connecterWS() {
+            ws = new WebSocket(WS_URL);
+            ws.onopen = () => { img.style.display = 'inline-block'; statusDiv.innerText = "Connecté"; };
+            ws.onmessage = (event) => {
+                const url = URL.createObjectURL(event.data);
+                if (img.src) URL.revokeObjectURL(img.src);
+                img.src = url;
+                detect(); // On lance la détection à chaque image
+            };
+        }
+    </script>
+</body>
+</html>
