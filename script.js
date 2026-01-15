@@ -35,8 +35,6 @@ async function chargerModeles() {
         statusDiv.innerHTML = '<span class="loading"></span>Chargement du modèle...';
         
         const modelURL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
-        
-        // Charger le modèle SSD MobilenetV1 (meilleure détection que TinyFace)
         await faceapi.nets.ssdMobilenetv1.loadFromUri(modelURL);
         
         modelesCharges = true;
@@ -44,7 +42,7 @@ async function chargerModeles() {
         startBtn.disabled = false;
     } catch (error) {
         console.error('Erreur chargement modèles:', error);
-        statusDiv.innerHTML = '✗ CRITICAL ERROR - SYSTEM FAILURE';
+        statusDiv.innerHTML = 'Erreur système';
     }
 }
 
@@ -65,19 +63,17 @@ async function detecterVisages() {
     canvas.height = img.height;
 
     try {
-        // Détection SSD avec options optimisées
         const detections = await faceapi.detectAllFaces(
             img,
             new faceapi.SsdMobilenetv1Options({
-                minConfidence: 0.3, // Seuil de confiance (0.2-0.5)
-                maxResults: 50      // Maximum de visages détectés
+                minConfidence: 0.3,
+                maxResults: 50
             })
         );
 
         lastDetections = detections;
         dessinerDetections(detections);
 
-        // Calculer confiance moyenne
         if (detections.length > 0) {
             const avgConf = detections.reduce((sum, d) => sum + d.score, 0) / detections.length;
             avgConfidenceDiv.textContent = Math.round(avgConf * 100) + '%';
@@ -85,10 +81,8 @@ async function detecterVisages() {
             avgConfidenceDiv.textContent = '0%';
         }
 
-        // Mettre à jour compteur
         faceCountDiv.textContent = detections.length;
         
-        // Calculer FPS détection
         detectionCount++;
         if (now - lastDetectionTime >= 1000) {
             detectionFpsDiv.textContent = detectionCount;
@@ -102,89 +96,67 @@ async function detecterVisages() {
 }
 
 // Dessiner les détections sur le canvas
-// Dessiner les détections sur le canvas (Style HUD Militaire)
 function dessinerDetections(detections) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Dessiner un réticule central (optionnel, pour le style)
-    const cx = canvas.width / 2;
-    const cy = canvas.height / 2;
-    ctx.strokeStyle = 'rgba(0, 255, 65, 0.3)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(cx - 20, cy); ctx.lineTo(cx + 20, cy);
-    ctx.moveTo(cx, cy - 20); ctx.lineTo(cx, cy + 20);
-    ctx.stroke();
 
     detections.forEach((detection, index) => {
         const box = detection.box;
         const confidence = Math.round(detection.score * 100);
         
-        // Palette de couleurs tactique
-        let color, glowColor;
+        let color;
         if (confidence >= 80) {
-            color = '#00ff41';      // Vert (Lock solide)
-            glowColor = 'rgba(0, 255, 65, 0.5)';
+            color = '#4CAF50';
         } else if (confidence >= 60) {
-            color = '#ffcc00';      // Ambre (Analyse en cours)
-            glowColor = 'rgba(255, 204, 0, 0.5)';
+            color = '#FF9800';
         } else {
-            color = '#ff3333';      // Rouge (Signal faible)
-            glowColor = 'rgba(255, 51, 51, 0.5)';
+            color = '#F44336';
         }
         
-        // Effet de lueur (Glow)
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = glowColor;
-
-        // Coins de visée (au lieu d'un rectangle complet)
-        const cornerLen = box.width * 0.2; // Taille des coins proportionnelle
-        ctx.lineWidth = 3;
         ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(box.x, box.y, box.width, box.height);
+        
+        const cornerLength = 12;
+        ctx.lineWidth = 3;
         
         ctx.beginPath();
-        // Haut-Gauche
-        ctx.moveTo(box.x, box.y + cornerLen);
+        ctx.moveTo(box.x, box.y + cornerLength);
         ctx.lineTo(box.x, box.y);
-        ctx.lineTo(box.x + cornerLen, box.y);
-        // Haut-Droit
-        ctx.moveTo(box.x + box.width - cornerLen, box.y);
-        ctx.lineTo(box.x + box.width, box.y);
-        ctx.lineTo(box.x + box.width, box.y + cornerLen);
-        // Bas-Droit
-        ctx.moveTo(box.x + box.width, box.y + box.height - cornerLen);
-        ctx.lineTo(box.x + box.width, box.y + box.height);
-        ctx.lineTo(box.x + box.width - cornerLen, box.y + box.height);
-        // Bas-Gauche
-        ctx.moveTo(box.x + cornerLen, box.y + box.height);
-        ctx.lineTo(box.x, box.y + box.height);
-        ctx.lineTo(box.x, box.y + box.height - cornerLen);
+        ctx.lineTo(box.x + cornerLength, box.y);
         ctx.stroke();
         
-        // Reset shadow pour le texte
-        ctx.shadowBlur = 0;
-
-        // Ligne fine reliant les coins (cadre complet très fin)
-        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(box.x + box.width - cornerLength, box.y);
+        ctx.lineTo(box.x + box.width, box.y);
+        ctx.lineTo(box.x + box.width, box.y + cornerLength);
+        ctx.stroke();
+        
+        ctx.beginPath();
+        ctx.moveTo(box.x, box.y + box.height - cornerLength);
+        ctx.lineTo(box.x, box.y + box.height);
+        ctx.lineTo(box.x + cornerLength, box.y + box.height);
+        ctx.stroke();
+        
+        ctx.beginPath();
+        ctx.moveTo(box.x + box.width - cornerLength, box.y + box.height);
+        ctx.lineTo(box.x + box.width, box.y + box.height);
+        ctx.lineTo(box.x + box.width, box.y + box.height - cornerLength);
+        ctx.stroke();
+        
+        const label = `#${index + 1} - ${confidence}%`;
+        
+        ctx.font = '12px Share Tech Mono, monospace';
+        const textWidth = ctx.measureText(label).width;
+        
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(box.x, box.y - 22, textWidth + 10, 20);
+        
         ctx.strokeStyle = color;
-        ctx.globalAlpha = 0.5;
-        ctx.strokeRect(box.x, box.y, box.width, box.height);
-        ctx.globalAlpha = 1.0;
-
-        // Label style militaire
-        const label = `TARGET [${index + 1}]`;
-        const data = `CONF: ${confidence}%`;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(box.x, box.y - 22, textWidth + 10, 20);
         
-        ctx.font = 'bold 12px "Share Tech Mono", monospace';
-        const labelWidth = ctx.measureText(label + " " + data).width;
-        
-        // Fond du label (Barre tactique)
         ctx.fillStyle = color;
-        ctx.fillRect(box.x, box.y - 20, labelWidth + 10, 20);
-        
-        // Texte
-        ctx.fillStyle = '#000'; // Texte noir sur fond coloré pour contraste max
-        ctx.fillText(`${label} | ${data}`, box.x + 5, box.y - 6);
+        ctx.fillText(label, box.x + 5, box.y - 8);
     });
 }
 
@@ -196,9 +168,9 @@ function demarrerStream() {
     
     ws.onopen = () => {
         console.log('[WebSocket] Connecté');
-        statusDiv.innerHTML = '▮▮▮ SURVEILLANCE ACTIVE - OPERATION IN PROGRESS';
+        statusDiv.innerHTML = 'Surveillance active';
         videoContainer.style.display = 'inline-block';
-        statsDiv.style.display = 'grid';
+        statsDiv.style.display = 'flex';
         startBtn.style.display = 'none';
         stopBtn.style.display = 'inline-block';
         detectionActive = true;
@@ -216,7 +188,6 @@ function demarrerStream() {
             detecterVisages();
         };
 
-        // Calculer FPS vidéo
         frameCount++;
         const now = Date.now();
         if (now - lastTime >= 1000) {
@@ -228,13 +199,13 @@ function demarrerStream() {
 
     ws.onerror = (error) => {
         console.error('[WebSocket] Erreur:', error);
-        statusDiv.innerHTML = '✗ CONNECTION FAILURE - CHECK NETWORK';
+        statusDiv.innerHTML = 'Erreur de connexion';
     };
 
     ws.onclose = () => {
         console.log('[WebSocket] Fermé');
         if (detectionActive) {
-            statusDiv.innerHTML = '○ FEED TERMINATED - RECONNECTION REQUIRED';
+            statusDiv.innerHTML = 'Connexion perdue';
         }
     };
 }
@@ -253,7 +224,7 @@ function arreterStream() {
     statsDiv.style.display = 'none';
     startBtn.style.display = 'inline-block';
     stopBtn.style.display = 'none';
-    statusDiv.innerHTML = '○ OPERATION TERMINATED - STANDBY MODE';
+    statusDiv.innerHTML = 'Surveillance arrêtée';
 }
 
 // Event listeners
