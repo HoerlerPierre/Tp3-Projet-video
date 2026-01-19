@@ -14,6 +14,7 @@ const ctx = canvas.getContext('2d');
 const statusDiv = document.getElementById('status');
 const startBtn = document.getElementById('startBtn');
 const stopBtn = document.getElementById('stopBtn');
+const screenshotBtn = document.getElementById('screenshotBtn');
 const videoContainer = document.getElementById('videoContainer');
 const statsDiv = document.getElementById('stats');
 const faceCountDiv = document.getElementById('faceCount');
@@ -28,8 +29,105 @@ let lastDetections = [];
 let detectionCount = 0;
 let lastDetectionTime = Date.now();
 let lastDetectionTimestamp = 0;
+let screenshotCounter = 1; // Compteur pour les screenshots
 
-// Charger les modèles SSD MobilenetV1
+// Fonction pour prendre un screenshot
+async function prendreScreenshot() {
+    if (!detectionActive || lastDetections.length === 0) {
+        alert('Aucun visage détecté !');
+        return;
+    }
+
+    // Créer un nom de dossier avec l'heure
+    const now = new Date();
+    const heureStr = `${String(now.getHours()).padStart(2, '0')}h${String(now.getMinutes()).padStart(2, '0')}m${String(now.getSeconds()).padStart(2, '0')}s`;
+    const folderName = `SCREEN_${heureStr}_${screenshotCounter}`;
+    screenshotCounter++;
+
+    console.log(`📸 Création du dossier: ${folderName}`);
+    statusDiv.innerHTML = `📸 Screenshot en cours...`;
+
+    try {
+        // 1. Screenshot global (image + détections)
+        const globalCanvas = document.createElement('canvas');
+        globalCanvas.width = canvas.width;
+        globalCanvas.height = canvas.height;
+        const globalCtx = globalCanvas.getContext('2d');
+        
+        // Dessiner l'image
+        globalCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        
+        // Dessiner les détections par-dessus
+        globalCtx.drawImage(canvas, 0, 0);
+        
+        const globalBlob = await new Promise(resolve => globalCanvas.toBlob(resolve, 'image/jpeg', 0.95));
+
+        // 2. Screenshots individuels de chaque visage
+        const faceBlobs = [];
+        for (let i = 0; i < lastDetections.length; i++) {
+            const detection = lastDetections[i];
+            const box = detection.box;
+            
+            // Ajouter une marge autour du visage
+            const margin = 20;
+            const x = Math.max(0, box.x - margin);
+            const y = Math.max(0, box.y - margin);
+            const width = Math.min(canvas.width - x, box.width + margin * 2);
+            const height = Math.min(canvas.height - y, box.height + margin * 2);
+            
+            // Créer un canvas pour ce visage
+            const faceCanvas = document.createElement('canvas');
+            faceCanvas.width = width;
+            faceCanvas.height = height;
+            const faceCtx = faceCanvas.getContext('2d');
+            
+            // Extraire la portion d'image
+            faceCtx.drawImage(img, x, y, width, height, 0, 0, width, height);
+            
+            const faceBlob = await new Promise(resolve => faceCanvas.toBlob(resolve, 'image/jpeg', 0.95));
+            faceBlobs.push({ blob: faceBlob, index: i + 1 });
+        }
+
+        // 3. Envoyer au serveur
+        await envoyerScreenshots(folderName, globalBlob, faceBlobs);
+        
+        statusDiv.innerHTML = `✅ Screenshot sauvegardé: ${folderName} (${lastDetections.length + 1} images)`;
+        setTimeout(() => {
+            statusDiv.innerHTML = 'Surveillance active';
+        }, 3000);
+
+    } catch (error) {
+        console.error('Erreur screenshot:', error);
+        statusDiv.innerHTML = '❌ Erreur lors du screenshot';
+        setTimeout(() => {
+            statusDiv.innerHTML = 'Surveillance active';
+        }, 3000);
+    }
+}
+
+// Envoyer les screenshots au serveur
+async function envoyerScreenshots(folderName, globalBlob, faceBlobs) {
+    const formData = new FormData();
+    formData.append('folderName', folderName);
+    formData.append('global', globalBlob, 'global.jpg');
+    
+    faceBlobs.forEach((face, index) => {
+        formData.append(`face_${face.index}`, face.blob, `visage_${face.index}.jpg`);
+    });
+
+    const response = await fetch('http://172.29.19.58:3000/screenshot', {
+        method: 'POST',
+        body: formData
+    });
+
+    if (!response.ok) {
+        throw new Error('Erreur serveur lors de la sauvegarde');
+    }
+
+    const result = await response.json();
+    console.log('Screenshots sauvegardés:', result);
+    return result;
+}
 async function chargerModeles() {
     try {
         statusDiv.innerHTML = '<span class="loading"></span>Chargement du modèle...';
@@ -173,6 +271,7 @@ function demarrerStream() {
         statsDiv.style.display = 'flex';
         startBtn.style.display = 'none';
         stopBtn.style.display = 'inline-block';
+        screenshotBtn.style.display = 'inline-block';
         detectionActive = true;
     };
 
@@ -224,12 +323,14 @@ function arreterStream() {
     statsDiv.style.display = 'none';
     startBtn.style.display = 'inline-block';
     stopBtn.style.display = 'none';
+    screenshotBtn.style.display = 'none';
     statusDiv.innerHTML = 'Surveillance arrêtée';
 }
 
 // Event listeners
 startBtn.addEventListener('click', demarrerStream);
 stopBtn.addEventListener('click', arreterStream);
+screenshotBtn.addEventListener('click', prendreScreenshot);
 
 // Initialisation au chargement de la page
 document.addEventListener('DOMContentLoaded', () => {
