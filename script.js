@@ -129,8 +129,8 @@ async function envoyerScreenshots(folderName, globalBlob, faceBlobs) {
 
 async function chargerModeles() {
     try {
-        statusDiv.textContent = 'CHARGEMENT MODULES...';
-        log('Chargement des modèles de détection...');
+        statusDiv.textContent = 'Chargement...';
+        log('Chargement des modèles...');
         
         const modelURL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
         
@@ -142,13 +142,13 @@ async function chargerModeles() {
         ]);
         
         modelesCharges = true;
-        statusDiv.textContent = 'SYSTÈME PRÊT';
+        statusDiv.textContent = 'Prêt';
         startBtn.disabled = false;
-        log('Modules chargés: Détection + Âge + Genre');
+        log('Modèles chargés — Prêt');
     } catch (error) {
         console.error('Erreur chargement modèles:', error);
-        statusDiv.textContent = 'ERREUR MODULE';
-        log('ERREUR: Échec du chargement des modules');
+        statusDiv.textContent = 'Erreur';
+        log('Erreur de chargement');
     }
 }
 
@@ -222,107 +222,57 @@ function dessinerDetections(detections) {
         // Couleur selon le genre
         let color, genderText, genderIcon;
         if (gender === 'male') {
-            color = '#4a9fd9'; // Bleu
-            genderText = 'HOMME';
+            color = '#3b82f6'; // Bleu
+            genderText = 'Homme';
             genderIcon = '♂';
         } else {
-            color = '#d94a9f'; // Rose/Magenta
-            genderText = 'FEMME';
+            color = '#ec4899'; // Rose
+            genderText = 'Femme';
             genderIcon = '♀';
         }
         
         // Rectangle principal
         ctx.strokeStyle = color;
         ctx.lineWidth = 2;
-        ctx.strokeRect(box.x, box.y, box.width, box.height);
-        
-        // Coins
-        const cornerLength = 16;
-        ctx.lineWidth = 3;
-        
         ctx.beginPath();
-        ctx.moveTo(box.x - 1, box.y + cornerLength);
-        ctx.lineTo(box.x - 1, box.y - 1);
-        ctx.lineTo(box.x + cornerLength, box.y - 1);
+        ctx.roundRect(box.x, box.y, box.width, box.height, 6);
         ctx.stroke();
         
-        ctx.beginPath();
-        ctx.moveTo(box.x + box.width - cornerLength, box.y - 1);
-        ctx.lineTo(box.x + box.width + 1, box.y - 1);
-        ctx.lineTo(box.x + box.width + 1, box.y + cornerLength);
-        ctx.stroke();
+        // Pas de coins angulaires - design épuré
         
-        ctx.beginPath();
-        ctx.moveTo(box.x + box.width + 1, box.y + box.height - cornerLength);
-        ctx.lineTo(box.x + box.width + 1, box.y + box.height + 1);
-        ctx.lineTo(box.x + box.width - cornerLength, box.y + box.height + 1);
-        ctx.stroke();
-        
-        ctx.beginPath();
-        ctx.moveTo(box.x + cornerLength, box.y + box.height + 1);
-        ctx.lineTo(box.x - 1, box.y + box.height + 1);
-        ctx.lineTo(box.x - 1, box.y + box.height - cornerLength);
-        ctx.stroke();
-        
-        // Croix centrale
-        const centerX = box.x + box.width / 2;
-        const centerY = box.y + box.height / 2;
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = 0.3;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(centerX - 10, centerY);
-        ctx.lineTo(centerX + 10, centerY);
-        ctx.moveTo(centerX, centerY - 10);
-        ctx.lineTo(centerX, centerY + 10);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
+        // Pas de croix centrale - design épuré
         
         // ===== LABEL SUPÉRIEUR (ID + Confidence) =====
-        const labelTop = `TGT-${String(index + 1).padStart(2, '0')} // ${confidence}%`;
-        ctx.font = 'bold 10px Share Tech Mono, monospace';
+        const labelTop = `#${index + 1} • ${confidence}%`;
+        ctx.font = '500 11px Inter, sans-serif';
         const labelTopWidth = ctx.measureText(labelTop).width;
         
-        ctx.fillStyle = 'rgba(8, 10, 7, 0.9)';
-        ctx.fillRect(box.x, box.y - 20, labelTopWidth + 12, 18);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.beginPath();
+        ctx.roundRect(box.x, box.y - 28, labelTopWidth + 16, 24, 4);
+        ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = 1;
-        ctx.strokeRect(box.x, box.y - 20, labelTopWidth + 12, 18);
-        ctx.fillStyle = color;
-        ctx.fillText(labelTop, box.x + 6, box.y - 6);
+        ctx.stroke();
+        ctx.fillStyle = '#333';
+        ctx.fillText(labelTop, box.x + 8, box.y - 12);
         
         // ===== LABEL INFÉRIEUR (Genre + Âge) =====
-        const labelBottom = `${genderIcon} ${genderText} // ${age} ANS`;
-        ctx.font = 'bold 11px Share Tech Mono, monospace';
+        const labelBottom = `${genderIcon} ${genderText} • ${age} ans`;
+        ctx.font = '600 12px Inter, sans-serif';
         const labelBottomWidth = ctx.measureText(labelBottom).width;
         
         // Fond
-        ctx.fillStyle = 'rgba(8, 10, 7, 0.9)';
-        ctx.fillRect(box.x, box.y + box.height + 4, labelBottomWidth + 14, 22);
-        
-        // Bordure colorée
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(box.x, box.y + box.height + 4, labelBottomWidth + 14, 22);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(box.x, box.y + box.height + 6, labelBottomWidth + 18, 26, 4);
+        ctx.fill();
         
         // Texte
-        ctx.fillStyle = color;
-        ctx.fillText(labelBottom, box.x + 7, box.y + box.height + 19);
+        ctx.fillStyle = 'white';
+        ctx.fillText(labelBottom, box.x + 9, box.y + box.height + 23);
         
-        // ===== BARRE DE CONFIANCE GENRE (coin supérieur droit) =====
-        const barWidth = 40;
-        const barX = box.x + box.width - barWidth - 4;
-        const barY = box.y + 4;
-        
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-        ctx.fillRect(barX, barY, barWidth, 6);
-        
-        ctx.fillStyle = color;
-        ctx.fillRect(barX, barY, (barWidth * genderProb) / 100, 6);
-        
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(barX, barY, barWidth, 6);
+        // Design épuré sans barre de confiance
     });
 }
 
@@ -330,14 +280,14 @@ function demarrerStream() {
     if (!modelesCharges) return;
 
     ws = new WebSocket(WS_URL);
-    log('Connexion au flux...');
-    if (networkStatus) networkStatus.textContent = 'CONNECTING';
+    log('Connexion...');
+    if (networkStatus) networkStatus.textContent = 'Connexion...';
     
     ws.onopen = () => {
-        log('Flux connecté - Analyse biométrique active');
-        statusDiv.textContent = 'ANALYSE ACTIVE';
+        log('Connecté — Analyse en cours');
+        statusDiv.textContent = 'Analyse active';
         if (statusDot) statusDot.classList.add('active');
-        if (networkStatus) networkStatus.textContent = 'ONLINE';
+        if (networkStatus) networkStatus.textContent = 'Connecté';
         if (placeholder) placeholder.style.display = 'none';
         if (videoActive) videoActive.style.display = 'block';
         startBtn.style.display = 'none';
@@ -382,15 +332,15 @@ function demarrerStream() {
 
     ws.onerror = (error) => {
         console.error('[WebSocket] Erreur:', error);
-        statusDiv.textContent = 'ERREUR CONNEXION';
-        if (networkStatus) networkStatus.textContent = 'ERROR';
-        log('ERREUR: Connexion perdue');
+        statusDiv.textContent = 'Erreur de connexion';
+        if (networkStatus) networkStatus.textContent = 'Erreur';
+        log('Erreur de connexion');
     };
 
     ws.onclose = () => {
         if (detectionActive) {
-            statusDiv.textContent = 'CONNEXION PERDUE';
-            if (networkStatus) networkStatus.textContent = 'OFFLINE';
+            statusDiv.textContent = 'Connexion perdue';
+            if (networkStatus) networkStatus.textContent = 'Déconnecté';
             log('Connexion fermée');
         }
     };
@@ -408,10 +358,10 @@ function arreterStream() {
     startBtn.style.display = 'flex';
     stopBtn.style.display = 'none';
     screenshotBtn.style.display = 'none';
-    statusDiv.textContent = 'SYSTÈME ARRÊTÉ';
+    statusDiv.textContent = 'Arrêté';
     if (statusDot) statusDot.classList.remove('active');
-    if (networkStatus) networkStatus.textContent = 'STANDBY';
-    log('Analyse biométrique désengagée');
+    if (networkStatus) networkStatus.textContent = 'Déconnecté';
+    log('Analyse arrêtée');
 }
 
 // Event listeners
@@ -420,6 +370,6 @@ stopBtn.addEventListener('click', arreterStream);
 screenshotBtn.addEventListener('click', prendreScreenshot);
 
 document.addEventListener('DOMContentLoaded', () => {
-    log('Initialisation analyse biométrique...');
+    log('Initialisation...');
     chargerModeles();
 });

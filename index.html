@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TAC-SYS // Analyse Biométrique</title>
+    <title>Face Detection — Analyse Biométrique</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,10 +12,10 @@
         <div class="top-left">
             <div class="system-id">
                 <span class="id-bracket">[</span>
-                <span class="id-text">TAC-SYS</span>
+                <span class="id-text">Face Detection</span>
                 <span class="id-bracket">]</span>
             </div>
-            <div class="system-version">v3.2.1 // BIOMETRIC ANALYSIS: AGE + GENDER</div>
+            <div class="system-version">Âge et genre en temps réel</div>
         </div>
         <div class="top-center">
             <div class="status-bar">
@@ -34,15 +34,15 @@
         <!-- Panneau gauche - Stats -->
         <aside class="panel panel-left">
             <div class="panel-header">
-                <span class="panel-title">// DONNÉES</span>
+                <span class="panel-title">Statistiques</span>
             </div>
             <div class="panel-content">
                 <div class="data-block">
-                    <div class="data-label">CIBLES DÉTECTÉES</div>
+                    <div class="data-label">Personnes détectées</div>
                     <div class="data-value large" id="faceCount">0</div>
                 </div>
                 <div class="data-block">
-                    <div class="data-label">PRÉCISION MOYENNE</div>
+                    <div class="data-label">Précision moyenne</div>
                     <div class="data-value" id="avgConfidence">0%</div>
                     <div class="data-bar">
                         <div class="data-bar-fill" id="confidenceBar"></div>
@@ -50,15 +50,15 @@
                 </div>
                 <div class="data-divider"></div>
                 <div class="data-row">
-                    <span class="data-label-sm">FPS VIDÉO</span>
+                    <span class="data-label-sm">FPS vidéo</span>
                     <span class="data-value-sm" id="fps">0</span>
                 </div>
                 <div class="data-row">
-                    <span class="data-label-sm">FPS SCAN</span>
+                    <span class="data-label-sm">FPS analyse</span>
                     <span class="data-value-sm" id="detectionFps">0</span>
                 </div>
                 <div class="data-row">
-                    <span class="data-label-sm">LATENCE</span>
+                    <span class="data-label-sm">Latence</span>
                     <span class="data-value-sm" id="latency">--ms</span>
                 </div>
             </div>
@@ -86,8 +86,8 @@
                             <line x1="20" y1="12" x2="24" y2="12"/>
                         </svg>
                     </div>
-                    <div class="placeholder-text">FLUX INACTIF</div>
-                    <div class="placeholder-sub">En attente d'engagement</div>
+                    <div class="placeholder-text">Caméra inactive</div>
+                    <div class="placeholder-sub">Cliquez sur Démarrer pour lancer l'analyse</div>
                 </div>
 
                 <!-- Video active -->
@@ -107,7 +107,7 @@
                             <span class="timestamp" id="timestamp"></span>
                         </div>
                         <div class="hud-bottom-left">
-                            <span class="cam-id">CAM-01 // SECTOR-A</span>
+                            <span class="cam-id">Caméra 01</span>
                         </div>
                         <div class="hud-bottom-right">
                             <span class="resolution">1920x1080</span>
@@ -126,40 +126,40 @@
         <!-- Panneau droit - Contrôles -->
         <aside class="panel panel-right">
             <div class="panel-header">
-                <span class="panel-title">// CONTRÔLE</span>
+                <span class="panel-title">Contrôles</span>
             </div>
             <div class="panel-content">
                 <div class="control-group">
                     <button id="startBtn" class="btn-primary" disabled>
                         <span class="btn-icon">▶</span>
-                        <span class="btn-text">ENGAGER</span>
+                        <span class="btn-text">Démarrer</span>
                     </button>
                     <button id="stopBtn" class="btn-danger" style="display:none;">
                         <span class="btn-icon">■</span>
-                        <span class="btn-text">STOPPER</span>
+                        <span class="btn-text">Arrêter</span>
                     </button>
                 </div>
                 <div class="control-group">
                     <button id="screenshotBtn" class="btn-secondary" style="display:none;">
                         <span class="btn-icon">◉</span>
-                        <span class="btn-text">CAPTURER</span>
+                        <span class="btn-text">Capturer</span>
                     </button>
                 </div>
                 <div class="data-divider"></div>
                 <div class="system-info">
                     <div class="info-item">
                         <span class="info-icon">◈</span>
-                        <span class="info-label">MODULE</span>
+                        <span class="info-label">Module</span>
                         <span class="info-value">SSD-MN</span>
                     </div>
                     <div class="info-item">
                         <span class="info-icon">◇</span>
-                        <span class="info-label">RÉSEAU</span>
+                        <span class="info-label">Réseau</span>
                         <span class="info-value" id="networkStatus">STANDBY</span>
                     </div>
                     <div class="info-item">
                         <span class="info-icon">○</span>
-                        <span class="info-label">MÉMOIRE</span>
+                        <span class="info-label">Mémoire</span>
                         <span class="info-value">OK</span>
                     </div>
                 </div>
@@ -170,11 +170,10 @@
     <!-- Footer -->
     <footer class="bottom-bar">
         <div class="bottom-left">
-            <span class="log-entry" id="logEntry">Système en attente...</span>
+            <span class="log-entry" id="logEntry">En attente...</span>
         </div>
         <div class="bottom-right">
-            <span class="coord">LAT: 49.8941° N</span>
-            <span class="coord">LON: 2.2958° E</span>
+            <span class="coord">Amiens, France</span>
         </div>
     </footer>
 
