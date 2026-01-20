@@ -17,10 +17,9 @@ const ARDUINO_TCP_PORT = process.env.ARDUINO_TCP_PORT || 3001;
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-// --- SERVEUR TCP POUR L'ARDUINO ---
 const arduinoServer = net.createServer((socket) => {
     socket.on('data', (data) => {
-        if (data.toString().trim() === "1") {
+        if (data.toString().trim() === "aabbccddeeff001a2b3c4d5e080045") {
             console.log("🚀 Ordre Arduino : TAKE_SCREENSHOT");
             console.log(`📊 Clients connectés: ${wss.clients.size}`);
             

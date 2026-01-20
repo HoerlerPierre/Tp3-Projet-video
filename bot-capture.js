@@ -39,8 +39,9 @@ function startBot() {
                 } catch (e) {
                     console.error('❌ Erreur parsing JSON buffer:', e.message);
                 }
-            } else if (data.length > 100 && data[0] === 0xFF && data[1] === 0xD8) {
+            } else if (data.length > 10 && data[0] === 0xFF && data[1] === 0xD8) {
                 // C'est une image JPEG (commence par FFD8)
+                console.log(`📸 Image JPEG reçue: ${data.length} bytes`);
                 lastImageBuffer = data;
             }
         }
