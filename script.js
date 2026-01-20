@@ -36,6 +36,16 @@ async function prendreScreenshot() {
     // Note : On autorise le screenshot même si lastDetections est vide pour pouvoir 
     // capturer une image globale via l'Arduino même sans visage
     
+    // VÉRIFIER QUE L'IMAGE EST VALIDE
+    if (!img || !img.src || !img.complete || img.naturalWidth === 0 || img.naturalHeight === 0) {
+        console.warn('❌ Image invalide ou pas chargée. Impossible de prendre un screenshot.');
+        statusDiv.innerHTML = '⚠️ Caméra non disponible';
+        setTimeout(() => {
+            statusDiv.innerHTML = 'Surveillance active';
+        }, 3000);
+        return;
+    }
+    
     // Créer un nom de dossier avec l'heure
     const now = new Date();
     const heureStr = `${String(now.getHours()).padStart(2, '0')}h${String(now.getMinutes()).padStart(2, '0')}m${String(now.getSeconds()).padStart(2, '0')}s`;
@@ -46,14 +56,19 @@ async function prendreScreenshot() {
     statusDiv.innerHTML = `📸 Screenshot en cours...`;
 
     try {
-        // 1. Screenshot global (image + détections)
+        // S'assurer que le canvas a les bonnes dimensions
+        if (canvas.width === 0 || canvas.height === 0) {
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+        }
+        
         const globalCanvas = document.createElement('canvas');
-        globalCanvas.width = canvas.width;
-        globalCanvas.height = canvas.height;
+        globalCanvas.width = img.naturalWidth;
+        globalCanvas.height = img.naturalHeight;
         const globalCtx = globalCanvas.getContext('2d');
         
         // Dessiner l'image
-        globalCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        globalCtx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight);
         
         // Dessiner les détections par-dessus (si elles existent)
         globalCtx.drawImage(canvas, 0, 0);

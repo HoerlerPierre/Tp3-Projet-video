@@ -14,93 +14,105 @@ const wss = new WebSocket.Server({ server });
 
 const WEB_PORT = process.env.WEB_PORT || 3000;
 const ARDUINO_TCP_PORT = process.env.ARDUINO_TCP_PORT || 3001;
-const SERVER_IP = process.env.SERVER_IP || '172.29.19.58';
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-// --- SERVEUR TCP POUR L'ARDUINO (PORT 3001) ---
+// --- SERVEUR TCP POUR L'ARDUINO ---
 const arduinoServer = net.createServer((socket) => {
-    console.log(`✅ Arduino connecté sur le port ${ARDUINO_TCP_PORT}`);
-
     socket.on('data', (data) => {
-        const message = data.toString().trim();
-        console.log(`🔵 Message Arduino reçu : [${message}]`);
-        
-        if (message === "1") {
-            console.log("🚀 ORDRE DE SCREENSHOT -> Envoi au client Web");
-            wss.clients.forEach(client => {
-                if (client.readyState === WebSocket.OPEN) {
-                    client.send(JSON.stringify({ action: 'TAKE_SCREENSHOT' }));
-                }
-            });
+        if (data.toString().trim() === "1") {
+            console.log("🚀 Ordre Arduino : TAKE_SCREENSHOT");
+            console.log(`📊 Clients connectés: ${wss.clients.size}`);
+            
+            const screenshotMsg = JSON.stringify({ action: 'TAKE_SCREENSHOT' });
+            
+            // Envoyer le message plusieurs fois pour s'assurer qu'il passe au milieu des images
+            for (let i = 0; i < 3; i++) {
+                setTimeout(() => {
+                    let sentCount = 0;
+                    wss.clients.forEach(client => {
+                        if (client.readyState === WebSocket.OPEN) {
+                            try {
+                                client.send(screenshotMsg);
+                                sentCount++;
+                            } catch (e) {
+                                console.error('Erreur envoi message:', e.message);
+                            }
+                        }
+                    });
+                    console.log(`✉️  Tentative ${i + 1}: ${sentCount} client(s) atteint(s)`);
+                }, i * 50); // 50ms entre chaque tentative
+            }
         }
     });
-
-    socket.on('error', (err) => console.log('Socket Error:', err.message));
 });
+arduinoServer.listen(ARDUINO_TCP_PORT, '0.0.0.0');
 
-arduinoServer.listen(ARDUINO_TCP_PORT, '0.0.0.0', () => {
-    console.log(`📡 Serveur TCP Arduino prêt sur le port ${ARDUINO_TCP_PORT}`);
-});
-
-// --- ROUTES EXPRESS ---
-app.use(express.static('../'));
-
+// --- ROUTES ---
+app.use(express.static('./'));
 app.post('/screenshot', upload.any(), (req, res) => {
-    try {
-        const folderName = req.body.folderName || 'auto_' + Date.now();
-        const baseDir = path.join(__dirname, '..', 'screen');
-        const screenDir = path.join(baseDir, folderName);
-        
-        if (!fs.existsSync(baseDir)) fs.mkdirSync(baseDir, { recursive: true });
-        if (!fs.existsSync(screenDir)) fs.mkdirSync(screenDir, { recursive: true });
-        
-        req.files.forEach(file => {
-            fs.writeFileSync(path.join(screenDir, file.originalname), file.buffer);
-        });
+    const folderName = req.body.folderName || 'auto_' + Date.now();
+    // Corriger le chemin pour pointer vers /var/www/html/screen au lieu de /var/www/html/back/screen
+    const screenDir = path.join(__dirname, '..', 'screen', folderName);
+    
+    console.log(`📁 Sauvegarde screenshot dans: ${screenDir}`);
+    
+    if (!fs.existsSync(screenDir)) {
+        fs.mkdirSync(screenDir, { recursive: true });
+        console.log(`✅ Dossier créé: ${screenDir}`);
+    }
+    
+    if (!req.files || req.files.length === 0) {
+        console.warn('⚠️ Aucun fichier reçu');
+        return res.json({ success: false, error: 'Aucun fichier' });
+    }
+    
+    req.files.forEach(file => {
+        const filePath = path.join(screenDir, file.originalname);
+        fs.writeFileSync(filePath, file.buffer);
+        console.log(`💾 Fichier sauvegardé: ${filePath} (${file.buffer.length} bytes)`);
+    });
+    
+    console.log(`✅ Screenshot complété: ${folderName} avec ${req.files.length} fichier(s)`);
+    res.json({ success: true });
+});
 
-        console.log(`📸 Dossier créé : ${folderName}`);
-        res.json({ success: true, folder: folderName });
-    } catch (e) { 
-        res.status(500).send(e.message); 
+// --- FLUX CAMÉRA UNIQUE ---
+let buffer = Buffer.alloc(0);
+const camStream = request({
+    url: process.env.CAMERA_URL,
+    auth: { user: process.env.CAMERA_USER, pass: process.env.CAMERA_PASS, sendImmediately: false },
+    forever: true
+});
+
+camStream.on('data', (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    while (true) {
+        const start = buffer.indexOf(Buffer.from([0xFF, 0xD8]));
+        const end = buffer.indexOf(Buffer.from([0xFF, 0xD9]));
+        if (start !== -1 && end !== -1 && end > start) {
+            const frame = buffer.slice(start, end + 2);
+            buffer = buffer.slice(end + 2);
+            // ENVOI À TOUT LE MONDE (Navigateur + Bot)
+            wss.clients.forEach(c => { 
+                if (c.readyState === WebSocket.OPEN) {
+                    try {
+                        c.send(frame);
+                    } catch (e) {
+                        console.error('Erreur envoi frame:', e);
+                    }
+                }
+            });
+        } else break;
     }
 });
 
-// --- STREAM CAMÉRA ---
-const CAMERA_CONFIG = {
-    url: process.env.CAMERA_URL,
-    user: process.env.CAMERA_USER,
-    pass: process.env.CAMERA_PASS
-};
-
-wss.on('connection', (ws) => {
-    console.log('[WS] Client Web connecté');
-    let streamActive = true;
-    let buffer = Buffer.alloc(0);
-
-    const camStream = request({
-        url: CAMERA_CONFIG.url,
-        auth: { user: CAMERA_CONFIG.user, pass: CAMERA_CONFIG.pass, sendImmediately: false },
-        forever: true
-    });
-
-    camStream.on('data', (chunk) => {
-        if (!streamActive) return;
-        buffer = Buffer.concat([buffer, chunk]);
-        while (true) {
-            const start = buffer.indexOf(Buffer.from([0xFF, 0xD8]));
-            const end = buffer.indexOf(Buffer.from([0xFF, 0xD9]));
-            if (start !== -1 && end !== -1 && end > start) {
-                const frame = buffer.slice(start, end + 2);
-                buffer = buffer.slice(end + 2);
-                if (ws.readyState === WebSocket.OPEN) ws.send(frame);
-            } else break;
-        }
-    });
-
-    ws.on('close', () => { streamActive = false; camStream.abort(); });
+camStream.on('error', (err) => {
+    console.error('❌ Erreur flux caméra:', err.message);
+    setTimeout(() => {
+        console.log('🔄 Tentative reconnexion caméra...');
+        // La caméra se reconnectera via forever: true
+    }, 5000);
 });
 
-server.listen(WEB_PORT, '0.0.0.0', () => {
-    console.log(`\n🚀 Serveur Web : http://${SERVER_IP}:${WEB_PORT}`);
-});
+server.listen(WEB_PORT, '0.0.0.0', () => console.log(`Serveur prêt sur le port ${WEB_PORT}`));
