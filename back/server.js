@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config(); // Charge les variables du fichier .env
 const express = require('express');
 const http = require('http');
 const WebSocket = require('ws');
@@ -12,6 +12,7 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
+// Utilisation des variables d'environnement avec des valeurs par défaut (fallback)
 const WEB_PORT = process.env.WEB_PORT || 3000;
 const ARDUINO_TCP_PORT = process.env.ARDUINO_TCP_PORT || 3001;
 const SERVER_IP = process.env.SERVER_IP || '172.29.19.58';
@@ -27,7 +28,9 @@ const arduinoServer = net.createServer((socket) => {
         console.log(`🔵 Message Arduino reçu : [${message}]`);
         
         if (message === "1") {
-            console.log("🚀 ORDRE DE SCREENSHOT -> Envoi au client Web");
+            console.log("🚀 BOUTON PRESSÉ -> Ordre de Screenshot envoyé au Web");
+            
+            // Envoi de l'ordre via WebSocket aux clients Web
             wss.clients.forEach(client => {
                 if (client.readyState === WebSocket.OPEN) {
                     client.send(JSON.stringify({ action: 'TAKE_SCREENSHOT' }));
@@ -40,7 +43,7 @@ const arduinoServer = net.createServer((socket) => {
 });
 
 arduinoServer.listen(ARDUINO_TCP_PORT, '0.0.0.0', () => {
-    console.log(`📡 Serveur TCP Arduino prêt sur le port ${ARDUINO_TCP_PORT}`);
+    console.log(`📡 Arduino TCP Server prêt sur le port ${ARDUINO_TCP_PORT}`);
 });
 
 // --- ROUTES EXPRESS ---
@@ -48,7 +51,7 @@ app.use(express.static('../'));
 
 app.post('/screenshot', upload.any(), (req, res) => {
     try {
-        const folderName = req.body.folderName || 'auto_' + Date.now();
+        const folderName = req.body.folderName || 'auto_capture_' + Date.now();
         const baseDir = path.join(__dirname, '..', 'screen');
         const screenDir = path.join(baseDir, folderName);
         
@@ -59,14 +62,15 @@ app.post('/screenshot', upload.any(), (req, res) => {
             fs.writeFileSync(path.join(screenDir, file.originalname), file.buffer);
         });
 
-        console.log(`📸 Dossier créé : ${folderName}`);
+        console.log(`📸 Screenshot sauvegardé dans : ${folderName}`);
         res.json({ success: true, folder: folderName });
     } catch (e) { 
+        console.error('Erreur screenshot:', e.message);
         res.status(500).send(e.message); 
     }
 });
 
-// --- STREAM CAMÉRA ---
+// --- CONFIGURATION CAMÉRA VIA .ENV ---
 const CAMERA_CONFIG = {
     url: process.env.CAMERA_URL,
     user: process.env.CAMERA_USER,
@@ -80,7 +84,11 @@ wss.on('connection', (ws) => {
 
     const camStream = request({
         url: CAMERA_CONFIG.url,
-        auth: { user: CAMERA_CONFIG.user, pass: CAMERA_CONFIG.pass, sendImmediately: false },
+        auth: { 
+            user: CAMERA_CONFIG.user, 
+            pass: CAMERA_CONFIG.pass, 
+            sendImmediately: false 
+        },
         forever: true
     });
 
@@ -98,9 +106,13 @@ wss.on('connection', (ws) => {
         }
     });
 
-    ws.on('close', () => { streamActive = false; camStream.abort(); });
+    ws.on('close', () => { 
+        streamActive = false; 
+        camStream.abort(); 
+    });
 });
 
 server.listen(WEB_PORT, '0.0.0.0', () => {
-    console.log(`\n🚀 Serveur Web : http://${SERVER_IP}:${WEB_PORT}`);
+    console.log(`\n🚀 Serveur démarré avec succès !`);
+    console.log(`🌐 Interface Web : http://${SERVER_IP}:${WEB_PORT}`);
 });
