@@ -3,145 +3,193 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Détection de Visages</title>
+    <title>TAC-SYS // Analyse Biométrique</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="app-container">
-        <!-- Panneau gauche - Contrôles -->
-        <aside class="control-panel">
-            <div class="logo-section">
-                <div class="logo-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                        <circle cx="12" cy="8" r="4"/>
-                        <path d="M4 20c0-4 4-6 8-6s8 2 8 6"/>
-                        <rect x="2" y="2" width="20" height="20" rx="3"/>
-                    </svg>
+    <!-- Header barre supérieure -->
+    <header class="top-bar">
+        <div class="top-left">
+            <div class="system-id">
+                <span class="id-bracket">[</span>
+                <span class="id-text">TAC-SYS</span>
+                <span class="id-bracket">]</span>
+            </div>
+            <div class="system-version">v3.2.1 // BIOMETRIC ANALYSIS: AGE + GENDER</div>
+        </div>
+        <div class="top-center">
+            <div class="status-bar">
+                <span class="status-dot"></span>
+                <span id="status">INITIALISATION...</span>
+            </div>
+        </div>
+        <div class="top-right">
+            <div class="datetime" id="datetime"></div>
+            <div class="clearance">CLEARANCE: L3</div>
+        </div>
+    </header>
+
+    <!-- Zone principale -->
+    <main class="main-area">
+        <!-- Panneau gauche - Stats -->
+        <aside class="panel panel-left">
+            <div class="panel-header">
+                <span class="panel-title">// DONNÉES</span>
+            </div>
+            <div class="panel-content">
+                <div class="data-block">
+                    <div class="data-label">CIBLES DÉTECTÉES</div>
+                    <div class="data-value large" id="faceCount">0</div>
                 </div>
-                <h1>SURVEILLANCE</h1>
-                <span class="version">v2.0 • Face Detection</span>
-            </div>
-
-            <div class="status-section">
-                <div class="status-indicator">
-                    <span class="status-dot"></span>
-                    <span id="status">Initialisation...</span>
-                </div>
-            </div>
-
-            <div class="controls-section">
-                <button id="startBtn" disabled>
-                    <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
-                        <polygon points="5,3 19,12 5,21"/>
-                    </svg>
-                    Démarrer
-                </button>
-                <button id="stopBtn" class="btn-danger" style="display:none;">
-                    <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
-                        <rect x="4" y="4" width="16" height="16" rx="2"/>
-                    </svg>
-                    Arrêter
-                </button>
-                <button id="screenshotBtn" class="btn-secondary" style="display:none;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
-                        <rect x="3" y="3" width="18" height="18" rx="2"/>
-                        <circle cx="12" cy="12" r="3"/>
-                        <path d="M3 9h2M19 9h2M9 3v2M9 19v2M15 3v2M15 19v2"/>
-                    </svg>
-                    Capture
-                </button>
-            </div>
-
-            <div id="stats" class="stats-section" style="display:none;">
-                <h3>Statistiques</h3>
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <div class="stat-icon">👤</div>
-                        <div class="stat-info">
-                            <span class="stat-value" id="faceCount">0</span>
-                            <span class="stat-label">Visages</span>
-                        </div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-icon">🎬</div>
-                        <div class="stat-info">
-                            <span class="stat-value" id="fps">0</span>
-                            <span class="stat-label">FPS Vidéo</span>
-                        </div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-icon">🔍</div>
-                        <div class="stat-info">
-                            <span class="stat-value" id="detectionFps">0</span>
-                            <span class="stat-label">FPS Détection</span>
-                        </div>
-                    </div>
-                    <div class="stat-card highlight">
-                        <div class="stat-icon">📊</div>
-                        <div class="stat-info">
-                            <span class="stat-value" id="avgConfidence">0%</span>
-                            <span class="stat-label">Confiance</span>
-                        </div>
+                <div class="data-block">
+                    <div class="data-label">PRÉCISION MOYENNE</div>
+                    <div class="data-value" id="avgConfidence">0%</div>
+                    <div class="data-bar">
+                        <div class="data-bar-fill" id="confidenceBar"></div>
                     </div>
                 </div>
-            </div>
-
-            <div class="footer-info">
-                <div class="info-row">
-                    <span class="label">Système</span>
-                    <span class="value">Opérationnel</span>
+                <div class="data-divider"></div>
+                <div class="data-row">
+                    <span class="data-label-sm">FPS VIDÉO</span>
+                    <span class="data-value-sm" id="fps">0</span>
                 </div>
-                <div class="info-row">
-                    <span class="label">Modèle</span>
-                    <span class="value">SSD MobileNet</span>
+                <div class="data-row">
+                    <span class="data-label-sm">FPS SCAN</span>
+                    <span class="data-value-sm" id="detectionFps">0</span>
+                </div>
+                <div class="data-row">
+                    <span class="data-label-sm">LATENCE</span>
+                    <span class="data-value-sm" id="latency">--ms</span>
                 </div>
             </div>
         </aside>
 
-        <!-- Zone principale - Vidéo -->
-        <main class="video-section">
-            <div class="video-header">
-                <div class="live-badge">
-                    <span class="live-dot"></span>
-                    LIVE
-                </div>
-                <div class="camera-info">CAM-01 • 1920x1080</div>
-            </div>
-            
-            <div class="video-wrapper" id="videoContainer">
+        <!-- Zone centrale - Vidéo -->
+        <section class="video-zone">
+            <div class="video-frame" id="videoContainer">
+                <!-- Coins du cadre -->
+                <div class="frame-corner tl"></div>
+                <div class="frame-corner tr"></div>
+                <div class="frame-corner bl"></div>
+                <div class="frame-corner br"></div>
+                
+                <!-- Placeholder -->
                 <div class="video-placeholder" id="placeholder">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
-                        <rect x="2" y="4" width="20" height="16" rx="2"/>
-                        <circle cx="12" cy="12" r="3"/>
-                        <path d="M2 8h2M20 8h2"/>
-                    </svg>
-                    <p>Flux vidéo en attente</p>
-                    <span>Cliquez sur "Démarrer" pour activer la caméra</span>
+                    <div class="placeholder-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.5">
+                            <circle cx="12" cy="12" r="10"/>
+                            <circle cx="12" cy="12" r="6"/>
+                            <circle cx="12" cy="12" r="2"/>
+                            <line x1="12" y1="0" x2="12" y2="4"/>
+                            <line x1="12" y1="20" x2="12" y2="24"/>
+                            <line x1="0" y1="12" x2="4" y2="12"/>
+                            <line x1="20" y1="12" x2="24" y2="12"/>
+                        </svg>
+                    </div>
+                    <div class="placeholder-text">FLUX INACTIF</div>
+                    <div class="placeholder-sub">En attente d'engagement</div>
                 </div>
-                <div class="video-container" style="display:none;">
-                    <img id="live-image" alt="Flux de surveillance">
+
+                <!-- Video active -->
+                <div class="video-active" style="display:none;">
+                    <img id="live-image" alt="Flux">
                     <canvas id="overlay"></canvas>
-                    <div class="video-overlay-info">
-                        <span class="timestamp" id="timestamp"></span>
+                    
+                    <!-- Overlay infos -->
+                    <div class="video-hud">
+                        <div class="hud-top-left">
+                            <span class="rec-indicator">
+                                <span class="rec-dot"></span>
+                                REC
+                            </span>
+                        </div>
+                        <div class="hud-top-right">
+                            <span class="timestamp" id="timestamp"></span>
+                        </div>
+                        <div class="hud-bottom-left">
+                            <span class="cam-id">CAM-01 // SECTOR-A</span>
+                        </div>
+                        <div class="hud-bottom-right">
+                            <span class="resolution">1920x1080</span>
+                        </div>
+                    </div>
+
+                    <!-- Crosshair central -->
+                    <div class="crosshair">
+                        <div class="crosshair-h"></div>
+                        <div class="crosshair-v"></div>
                     </div>
                 </div>
             </div>
-        </main>
-    </div>
+        </section>
+
+        <!-- Panneau droit - Contrôles -->
+        <aside class="panel panel-right">
+            <div class="panel-header">
+                <span class="panel-title">// CONTRÔLE</span>
+            </div>
+            <div class="panel-content">
+                <div class="control-group">
+                    <button id="startBtn" class="btn-primary" disabled>
+                        <span class="btn-icon">▶</span>
+                        <span class="btn-text">ENGAGER</span>
+                    </button>
+                    <button id="stopBtn" class="btn-danger" style="display:none;">
+                        <span class="btn-icon">■</span>
+                        <span class="btn-text">STOPPER</span>
+                    </button>
+                </div>
+                <div class="control-group">
+                    <button id="screenshotBtn" class="btn-secondary" style="display:none;">
+                        <span class="btn-icon">◉</span>
+                        <span class="btn-text">CAPTURER</span>
+                    </button>
+                </div>
+                <div class="data-divider"></div>
+                <div class="system-info">
+                    <div class="info-item">
+                        <span class="info-icon">◈</span>
+                        <span class="info-label">MODULE</span>
+                        <span class="info-value">SSD-MN</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-icon">◇</span>
+                        <span class="info-label">RÉSEAU</span>
+                        <span class="info-value" id="networkStatus">STANDBY</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-icon">○</span>
+                        <span class="info-label">MÉMOIRE</span>
+                        <span class="info-value">OK</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bottom-bar">
+        <div class="bottom-left">
+            <span class="log-entry" id="logEntry">Système en attente...</span>
+        </div>
+        <div class="bottom-right">
+            <span class="coord">LAT: 49.8941° N</span>
+            <span class="coord">LON: 2.2958° E</span>
+        </div>
+    </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
     <script src="script.js"></script>
     <script>
-        // Mise à jour du timestamp
-        function updateTimestamp() {
+        function updateDateTime() {
             const now = new Date();
-            const ts = document.getElementById('timestamp');
-            if (ts) {
-                ts.textContent = now.toISOString().slice(0, 19).replace('T', ' ');
-            }
+            const date = now.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const time = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('datetime').textContent = `${date} // ${time}`;
+            document.getElementById('timestamp').textContent = time;
         }
-        setInterval(updateTimestamp, 1000);
-        updateTimestamp();
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
     </script>
 </body>
 </html>
