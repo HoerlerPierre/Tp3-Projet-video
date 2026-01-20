@@ -33,11 +33,9 @@ let screenshotCounter = 1; // Compteur pour les screenshots
 
 // Fonction pour prendre un screenshot
 async function prendreScreenshot() {
-    if (!detectionActive || lastDetections.length === 0) {
-        alert('Aucun visage détecté !');
-        return;
-    }
-
+    // Note : On autorise le screenshot même si lastDetections est vide pour pouvoir 
+    // capturer une image globale via l'Arduino même sans visage
+    
     // Créer un nom de dossier avec l'heure
     const now = new Date();
     const heureStr = `${String(now.getHours()).padStart(2, '0')}h${String(now.getMinutes()).padStart(2, '0')}m${String(now.getSeconds()).padStart(2, '0')}s`;
@@ -57,7 +55,7 @@ async function prendreScreenshot() {
         // Dessiner l'image
         globalCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
         
-        // Dessiner les détections par-dessus
+        // Dessiner les détections par-dessus (si elles existent)
         globalCtx.drawImage(canvas, 0, 0);
         
         const globalBlob = await new Promise(resolve => globalCanvas.toBlob(resolve, 'image/jpeg', 0.95));
@@ -91,7 +89,7 @@ async function prendreScreenshot() {
         // 3. Envoyer au serveur
         await envoyerScreenshots(folderName, globalBlob, faceBlobs);
         
-        statusDiv.innerHTML = `✅ Screenshot sauvegardé: ${folderName} (${lastDetections.length + 1} images)`;
+        statusDiv.innerHTML = `✅ Screenshot sauvegardé: ${folderName}`;
         setTimeout(() => {
             statusDiv.innerHTML = 'Surveillance active';
         }, 3000);
@@ -111,7 +109,7 @@ async function envoyerScreenshots(folderName, globalBlob, faceBlobs) {
     formData.append('folderName', folderName);
     formData.append('global', globalBlob, 'global.jpg');
     
-    faceBlobs.forEach((face, index) => {
+    faceBlobs.forEach((face) => {
         formData.append(`face_${face.index}`, face.blob, `visage_${face.index}.jpg`);
     });
 
@@ -128,6 +126,7 @@ async function envoyerScreenshots(folderName, globalBlob, faceBlobs) {
     console.log('Screenshots sauvegardés:', result);
     return result;
 }
+
 async function chargerModeles() {
     try {
         statusDiv.innerHTML = '<span class="loading"></span>Chargement du modèle...';
@@ -144,7 +143,7 @@ async function chargerModeles() {
     }
 }
 
-// Détection de visages avec SSD MobilenetV1
+// Détection de visages
 async function detecterVisages() {
     if (!detectionActive || !img.complete || img.naturalWidth === 0) {
         return;
@@ -193,7 +192,7 @@ async function detecterVisages() {
     }
 }
 
-// Dessiner les détections sur le canvas
+// Dessiner les détections
 function dessinerDetections(detections) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -201,14 +200,7 @@ function dessinerDetections(detections) {
         const box = detection.box;
         const confidence = Math.round(detection.score * 100);
         
-        let color;
-        if (confidence >= 80) {
-            color = '#4CAF50';
-        } else if (confidence >= 60) {
-            color = '#FF9800';
-        } else {
-            color = '#F44336';
-        }
+        let color = confidence >= 80 ? '#4CAF50' : (confidence >= 60 ? '#FF9800' : '#F44336');
         
         ctx.strokeStyle = color;
         ctx.lineWidth = 2;
@@ -217,42 +209,19 @@ function dessinerDetections(detections) {
         const cornerLength = 12;
         ctx.lineWidth = 3;
         
+        // Coins
         ctx.beginPath();
-        ctx.moveTo(box.x, box.y + cornerLength);
-        ctx.lineTo(box.x, box.y);
-        ctx.lineTo(box.x + cornerLength, box.y);
+        ctx.moveTo(box.x, box.y + cornerLength); ctx.lineTo(box.x, box.y); ctx.lineTo(box.x + cornerLength, box.y);
         ctx.stroke();
-        
         ctx.beginPath();
-        ctx.moveTo(box.x + box.width - cornerLength, box.y);
-        ctx.lineTo(box.x + box.width, box.y);
-        ctx.lineTo(box.x + box.width, box.y + cornerLength);
-        ctx.stroke();
-        
-        ctx.beginPath();
-        ctx.moveTo(box.x, box.y + box.height - cornerLength);
-        ctx.lineTo(box.x, box.y + box.height);
-        ctx.lineTo(box.x + cornerLength, box.y + box.height);
-        ctx.stroke();
-        
-        ctx.beginPath();
-        ctx.moveTo(box.x + box.width - cornerLength, box.y + box.height);
-        ctx.lineTo(box.x + box.width, box.y + box.height);
-        ctx.lineTo(box.x + box.width, box.y + box.height - cornerLength);
+        ctx.moveTo(box.x + box.width - cornerLength, box.y); ctx.lineTo(box.x + box.width, box.y); ctx.lineTo(box.x + box.width, box.y + cornerLength);
         ctx.stroke();
         
         const label = `#${index + 1} - ${confidence}%`;
-        
         ctx.font = '12px Share Tech Mono, monospace';
         const textWidth = ctx.measureText(label).width;
-        
         ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
         ctx.fillRect(box.x, box.y - 22, textWidth + 10, 20);
-        
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(box.x, box.y - 22, textWidth + 10, 20);
-        
         ctx.fillStyle = color;
         ctx.fillText(label, box.x + 5, box.y - 8);
     });
@@ -275,7 +244,22 @@ function demarrerStream() {
         detectionActive = true;
     };
 
-    ws.onmessage = (event) => {
+    ws.onmessage = async (event) => {
+        // --- GESTION DES MESSAGES TEXTE (Ordres du serveur) ---
+        if (typeof event.data === 'string') {
+            try {
+                const data = JSON.parse(event.data);
+                if (data.action === 'TAKE_SCREENSHOT') {
+                    console.log("🚀 Arduino : Ordre de screenshot reçu !");
+                    prendreScreenshot();
+                }
+            } catch (e) {
+                console.log("Message texte reçu (non-JSON):", event.data);
+            }
+            return;
+        }
+
+        // --- GESTION DES MESSAGES BINAIRES (Flux Vidéo) ---
         const url = URL.createObjectURL(event.data);
         
         if (img.src) {
@@ -312,12 +296,10 @@ function demarrerStream() {
 // Arrêter le stream
 function arreterStream() {
     detectionActive = false;
-    
     if (ws) {
         ws.close();
         ws = null;
     }
-    
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     videoContainer.style.display = 'none';
     statsDiv.style.display = 'none';
@@ -332,7 +314,6 @@ startBtn.addEventListener('click', demarrerStream);
 stopBtn.addEventListener('click', arreterStream);
 screenshotBtn.addEventListener('click', prendreScreenshot);
 
-// Initialisation au chargement de la page
 document.addEventListener('DOMContentLoaded', () => {
     chargerModeles();
 });
