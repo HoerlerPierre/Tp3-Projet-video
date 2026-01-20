@@ -15,12 +15,14 @@ const statusDiv = document.getElementById('status');
 const startBtn = document.getElementById('startBtn');
 const stopBtn = document.getElementById('stopBtn');
 const screenshotBtn = document.getElementById('screenshotBtn');
-const videoContainer = document.getElementById('videoContainer');
+const videoContainer = document.querySelector('.video-container');
+const placeholder = document.getElementById('placeholder');
 const statsDiv = document.getElementById('stats');
 const faceCountDiv = document.getElementById('faceCount');
 const fpsDiv = document.getElementById('fps');
 const detectionFpsDiv = document.getElementById('detectionFps');
 const avgConfidenceDiv = document.getElementById('avgConfidence');
+const statusDot = document.querySelector('.status-dot');
 
 // Statistiques
 let frameCount = 0;
@@ -104,14 +106,14 @@ async function prendreScreenshot() {
         // 3. Envoyer au serveur
         await envoyerScreenshots(folderName, globalBlob, faceBlobs);
         
-        statusDiv.innerHTML = `✅ Screenshot sauvegardé: ${folderName}`;
+        statusDiv.innerHTML = `✅ Screenshot sauvegardé`;
         setTimeout(() => {
             statusDiv.innerHTML = 'Surveillance active';
         }, 3000);
 
     } catch (error) {
         console.error('Erreur screenshot:', error);
-        statusDiv.innerHTML = '❌ Erreur lors du screenshot';
+        statusDiv.innerHTML = '❌ Erreur screenshot';
         setTimeout(() => {
             statusDiv.innerHTML = 'Surveillance active';
         }, 3000);
@@ -144,7 +146,7 @@ async function envoyerScreenshots(folderName, globalBlob, faceBlobs) {
 
 async function chargerModeles() {
     try {
-        statusDiv.innerHTML = '<span class="loading"></span>Chargement du modèle...';
+        statusDiv.innerHTML = '<span class="loading"></span>Chargement...';
         
         const modelURL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
         await faceapi.nets.ssdMobilenetv1.loadFromUri(modelURL);
@@ -215,7 +217,8 @@ function dessinerDetections(detections) {
         const box = detection.box;
         const confidence = Math.round(detection.score * 100);
         
-        let color = confidence >= 80 ? '#4CAF50' : (confidence >= 60 ? '#FF9800' : '#F44336');
+        // Couleurs violet pour matcher le thème
+        let color = confidence >= 80 ? '#a78bfa' : (confidence >= 60 ? '#8b5cf6' : '#6d28d9');
         
         ctx.strokeStyle = color;
         ctx.lineWidth = 2;
@@ -231,14 +234,20 @@ function dessinerDetections(detections) {
         ctx.beginPath();
         ctx.moveTo(box.x + box.width - cornerLength, box.y); ctx.lineTo(box.x + box.width, box.y); ctx.lineTo(box.x + box.width, box.y + cornerLength);
         ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(box.x + box.width, box.y + box.height - cornerLength); ctx.lineTo(box.x + box.width, box.y + box.height); ctx.lineTo(box.x + box.width - cornerLength, box.y + box.height);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(box.x + cornerLength, box.y + box.height); ctx.lineTo(box.x, box.y + box.height); ctx.lineTo(box.x, box.y + box.height - cornerLength);
+        ctx.stroke();
         
-        const label = `#${index + 1} - ${confidence}%`;
-        ctx.font = '12px Share Tech Mono, monospace';
+        const label = `#${index + 1} • ${confidence}%`;
+        ctx.font = '12px JetBrains Mono, monospace';
         const textWidth = ctx.measureText(label).width;
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-        ctx.fillRect(box.x, box.y - 22, textWidth + 10, 20);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.fillRect(box.x, box.y - 24, textWidth + 14, 22);
         ctx.fillStyle = color;
-        ctx.fillText(label, box.x + 5, box.y - 8);
+        ctx.fillText(label, box.x + 7, box.y - 8);
     });
 }
 
@@ -251,11 +260,13 @@ function demarrerStream() {
     ws.onopen = () => {
         console.log('[WebSocket] Connecté');
         statusDiv.innerHTML = 'Surveillance active';
-        videoContainer.style.display = 'inline-block';
-        statsDiv.style.display = 'flex';
+        if (statusDot) statusDot.classList.add('active');
+        if (placeholder) placeholder.style.display = 'none';
+        if (videoContainer) videoContainer.style.display = 'block';
+        statsDiv.style.display = 'block';
         startBtn.style.display = 'none';
-        stopBtn.style.display = 'inline-block';
-        screenshotBtn.style.display = 'inline-block';
+        stopBtn.style.display = 'flex';
+        screenshotBtn.style.display = 'flex';
         detectionActive = true;
     };
 
@@ -297,13 +308,15 @@ function demarrerStream() {
 
     ws.onerror = (error) => {
         console.error('[WebSocket] Erreur:', error);
-        statusDiv.innerHTML = 'Erreur de connexion';
+        statusDiv.innerHTML = 'Erreur connexion';
+        if (statusDot) statusDot.classList.remove('active');
     };
 
     ws.onclose = () => {
         console.log('[WebSocket] Fermé');
         if (detectionActive) {
             statusDiv.innerHTML = 'Connexion perdue';
+            if (statusDot) statusDot.classList.remove('active');
         }
     };
 }
@@ -316,12 +329,14 @@ function arreterStream() {
         ws = null;
     }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    videoContainer.style.display = 'none';
+    if (placeholder) placeholder.style.display = 'block';
+    if (videoContainer) videoContainer.style.display = 'none';
     statsDiv.style.display = 'none';
-    startBtn.style.display = 'inline-block';
+    startBtn.style.display = 'flex';
     stopBtn.style.display = 'none';
     screenshotBtn.style.display = 'none';
     statusDiv.innerHTML = 'Surveillance arrêtée';
+    if (statusDot) statusDot.classList.remove('active');
 }
 
 // Event listeners

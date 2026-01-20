@@ -7,50 +7,141 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="classified-header">
-        <div class="classified-stamp">SYSTÈME DE SURVEILLANCE</div>
-        <div class="clearance-level">DÉTECTION FACIALE</div>
-        <div class="classified-stamp">OPÉRATIONNEL</div>
-    </div>
-    
-    <h1>SURVEILLANCE</h1>
-    <div class="project-code">SYSTÈME DE DÉTECTION FACIALE</div>
-    
-    <div id="status">
-        <span class="loading"></span>Initialisation...
-    </div>
+    <div class="app-container">
+        <!-- Panneau gauche - Contrôles -->
+        <aside class="control-panel">
+            <div class="logo-section">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <circle cx="12" cy="8" r="4"/>
+                        <path d="M4 20c0-4 4-6 8-6s8 2 8 6"/>
+                        <rect x="2" y="2" width="20" height="20" rx="3"/>
+                    </svg>
+                </div>
+                <h1>SURVEILLANCE</h1>
+                <span class="version">v2.0 • Face Detection</span>
+            </div>
 
-    <div id="controls">
-        <button id="startBtn" disabled>Démarrer</button>
-        <button id="stopBtn" style="display:none;">Arrêter</button>
-        <button id="screenshotBtn" style="display:none;">📸 Screenshot</button>
-    </div>
+            <div class="status-section">
+                <div class="status-indicator">
+                    <span class="status-dot"></span>
+                    <span id="status">Initialisation...</span>
+                </div>
+            </div>
 
-    <div id="stats" style="display:none;">
-        <div class="stat-box">
-            <div class="stat-label">Visages</div>
-            <div class="stat-value" id="faceCount">0</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">FPS Vidéo</div>
-            <div class="stat-value" id="fps">0</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">FPS Détection</div>
-            <div class="stat-value" id="detectionFps">0</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">Confiance</div>
-            <div class="stat-value" id="avgConfidence">0%</div>
-        </div>
-    </div>
-    
-    <div class="container" id="videoContainer" style="display:none;">
-        <img id="live-image" alt="Flux de surveillance">
-        <canvas id="overlay"></canvas>
+            <div class="controls-section">
+                <button id="startBtn" disabled>
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+                        <polygon points="5,3 19,12 5,21"/>
+                    </svg>
+                    Démarrer
+                </button>
+                <button id="stopBtn" class="btn-danger" style="display:none;">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+                        <rect x="4" y="4" width="16" height="16" rx="2"/>
+                    </svg>
+                    Arrêter
+                </button>
+                <button id="screenshotBtn" class="btn-secondary" style="display:none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M3 9h2M19 9h2M9 3v2M9 19v2M15 3v2M15 19v2"/>
+                    </svg>
+                    Capture
+                </button>
+            </div>
+
+            <div id="stats" class="stats-section" style="display:none;">
+                <h3>Statistiques</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">👤</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="faceCount">0</span>
+                            <span class="stat-label">Visages</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🎬</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="fps">0</span>
+                            <span class="stat-label">FPS Vidéo</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🔍</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="detectionFps">0</span>
+                            <span class="stat-label">FPS Détection</span>
+                        </div>
+                    </div>
+                    <div class="stat-card highlight">
+                        <div class="stat-icon">📊</div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="avgConfidence">0%</span>
+                            <span class="stat-label">Confiance</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="footer-info">
+                <div class="info-row">
+                    <span class="label">Système</span>
+                    <span class="value">Opérationnel</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">Modèle</span>
+                    <span class="value">SSD MobileNet</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Zone principale - Vidéo -->
+        <main class="video-section">
+            <div class="video-header">
+                <div class="live-badge">
+                    <span class="live-dot"></span>
+                    LIVE
+                </div>
+                <div class="camera-info">CAM-01 • 1920x1080</div>
+            </div>
+            
+            <div class="video-wrapper" id="videoContainer">
+                <div class="video-placeholder" id="placeholder">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                        <rect x="2" y="4" width="20" height="16" rx="2"/>
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M2 8h2M20 8h2"/>
+                    </svg>
+                    <p>Flux vidéo en attente</p>
+                    <span>Cliquez sur "Démarrer" pour activer la caméra</span>
+                </div>
+                <div class="video-container" style="display:none;">
+                    <img id="live-image" alt="Flux de surveillance">
+                    <canvas id="overlay"></canvas>
+                    <div class="video-overlay-info">
+                        <span class="timestamp" id="timestamp"></span>
+                    </div>
+                </div>
+            </div>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
     <script src="script.js"></script>
+    <script>
+        // Mise à jour du timestamp
+        function updateTimestamp() {
+            const now = new Date();
+            const ts = document.getElementById('timestamp');
+            if (ts) {
+                ts.textContent = now.toISOString().slice(0, 19).replace('T', ' ');
+            }
+        }
+        setInterval(updateTimestamp, 1000);
+        updateTimestamp();
+    </script>
 </body>
 </html>
