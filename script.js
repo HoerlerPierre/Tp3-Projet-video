@@ -1,6 +1,6 @@
 // Configuration
 const WS_URL = 'ws://172.29.19.58:3000';
-const DETECTION_INTERVAL = 200;
+const DETECTION_INTERVAL = 150;
 
 // Variables globales
 let ws = null;
@@ -27,7 +27,7 @@ const networkStatus = document.getElementById('networkStatus');
 const logEntry = document.getElementById('logEntry');
 const latencyDiv = document.getElementById('latency');
 
-// Statistiques
+// Stats
 let frameCount = 0;
 let lastTime = Date.now();
 let lastDetections = [];
@@ -36,197 +36,189 @@ let lastDetectionTime = Date.now();
 let lastDetectionTimestamp = 0;
 let screenshotCounter = 1;
 
-// Log
-function log(message) {
-    console.log(message);
+// Historique pour stabiliser le genre
+let genderHistory = new Map();
+
+function log(msg) {
+    console.log(msg);
     if (logEntry) {
-        const time = new Date().toLocaleTimeString('fr-FR');
-        logEntry.textContent = `[${time}] ${message}`;
+        logEntry.textContent = `[${new Date().toLocaleTimeString('fr-FR')}] ${msg}`;
     }
 }
 
-// Obtenir l'expression dominante
-function getDominantExpression(expressions) {
-    if (!expressions) return null;
-    
-    const expMap = {
-        neutral: { label: 'Neutre', emoji: '😐' },
-        happy: { label: 'Heureux', emoji: '😊' },
-        sad: { label: 'Triste', emoji: '😢' },
-        angry: { label: 'En colère', emoji: '😠' },
-        fearful: { label: 'Effrayé', emoji: '😨' },
-        disgusted: { label: 'Dégoûté', emoji: '🤢' },
-        surprised: { label: 'Surpris', emoji: '😲' }
-    };
-    
-    let maxExp = 'neutral';
-    let maxVal = 0;
-    
-    for (const [exp, val] of Object.entries(expressions)) {
-        if (val > maxVal) {
-            maxVal = val;
-            maxExp = exp;
-        }
+// Stabiliser le genre avec historique
+function getStableGender(faceId, gender, probability) {
+    if (!genderHistory.has(faceId)) {
+        genderHistory.set(faceId, { male: 0, female: 0, samples: 0 });
     }
     
-    return maxVal > 0.4 ? { ...expMap[maxExp], probability: maxVal } : null;
+    const hist = genderHistory.get(faceId);
+    hist.samples++;
+    
+    if (gender === 'male') {
+        hist.male += probability;
+    } else {
+        hist.female += probability;
+    }
+    
+    // Garder max 30 échantillons
+    if (hist.samples > 30) {
+        hist.male *= 0.9;
+        hist.female *= 0.9;
+        hist.samples = 27;
+    }
+    
+    const totalMale = hist.male / hist.samples;
+    const totalFemale = hist.female / hist.samples;
+    
+    return {
+        gender: totalMale > totalFemale ? 'male' : 'female',
+        probability: Math.max(totalMale, totalFemale)
+    };
+}
+
+// Générer un ID simple basé sur la position
+function getFaceId(box) {
+    return `${Math.round(box.x / 50)}_${Math.round(box.y / 50)}`;
+}
+
+// Expression emoji seulement
+function getExpressionEmoji(expressions) {
+    if (!expressions) return '';
+    
+    const emojis = {
+        neutral: '',
+        happy: '😊',
+        sad: '😢',
+        angry: '😠',
+        fearful: '😨',
+        disgusted: '🤢',
+        surprised: '😲'
+    };
+    
+    let max = 'neutral', maxVal = 0;
+    for (const [exp, val] of Object.entries(expressions)) {
+        if (val > maxVal) { maxVal = val; max = exp; }
+    }
+    
+    return maxVal > 0.5 ? emojis[max] : '';
 }
 
 // Screenshot
 async function prendreScreenshot() {
-    if (!img || !img.src || !img.complete || img.naturalWidth === 0) {
-        log('Erreur: Image non disponible');
+    if (!img || !img.complete || img.naturalWidth === 0) {
+        log('Erreur: pas d\'image');
         return;
     }
     
     const now = new Date();
-    const heureStr = `${String(now.getHours()).padStart(2, '0')}h${String(now.getMinutes()).padStart(2, '0')}m${String(now.getSeconds()).padStart(2, '0')}s`;
-    const folderName = `SCREEN_${heureStr}_${screenshotCounter}`;
-    screenshotCounter++;
-
+    const h = `${String(now.getHours()).padStart(2,'0')}h${String(now.getMinutes()).padStart(2,'0')}m${String(now.getSeconds()).padStart(2,'0')}s`;
+    const folderName = `SCREEN_${h}_${screenshotCounter++}`;
     log(`Capture: ${folderName}`);
 
     try {
-        const globalCanvas = document.createElement('canvas');
-        globalCanvas.width = img.naturalWidth;
-        globalCanvas.height = img.naturalHeight;
-        const globalCtx = globalCanvas.getContext('2d');
+        const gc = document.createElement('canvas');
+        gc.width = img.naturalWidth;
+        gc.height = img.naturalHeight;
+        const gctx = gc.getContext('2d');
+        gctx.drawImage(img, 0, 0);
+        gctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, gc.width, gc.height);
         
-        globalCtx.drawImage(img, 0, 0);
-        globalCtx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, img.naturalWidth, img.naturalHeight);
-        
-        const globalBlob = await new Promise(resolve => globalCanvas.toBlob(resolve, 'image/jpeg', 0.95));
-
+        const globalBlob = await new Promise(r => gc.toBlob(r, 'image/jpeg', 0.95));
         const faceBlobs = [];
+        
         for (let i = 0; i < lastDetections.length; i++) {
-            const det = lastDetections[i];
-            const box = det.detection.box;
+            const box = lastDetections[i].detection.box;
+            const m = 30;
+            const x = Math.max(0, box.x - m);
+            const y = Math.max(0, box.y - m);
+            const w = Math.min(gc.width - x, box.width + m * 2);
+            const h = Math.min(gc.height - y, box.height + m * 2);
             
-            const margin = 30;
-            const x = Math.max(0, box.x - margin);
-            const y = Math.max(0, box.y - margin);
-            const w = Math.min(img.naturalWidth - x, box.width + margin * 2);
-            const h = Math.min(img.naturalHeight - y, box.height + margin * 2);
+            const fc = document.createElement('canvas');
+            fc.width = w; fc.height = h;
+            fc.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
             
-            const faceCanvas = document.createElement('canvas');
-            faceCanvas.width = w;
-            faceCanvas.height = h;
-            const faceCtx = faceCanvas.getContext('2d');
-            faceCtx.drawImage(img, x, y, w, h, 0, 0, w, h);
-            
-            const faceBlob = await new Promise(resolve => faceCanvas.toBlob(resolve, 'image/jpeg', 0.95));
-            faceBlobs.push({ blob: faceBlob, index: i + 1 });
+            const blob = await new Promise(r => fc.toBlob(r, 'image/jpeg', 0.95));
+            faceBlobs.push({ blob, index: i + 1 });
         }
 
-        await envoyerScreenshots(folderName, globalBlob, faceBlobs);
-        log(`Sauvegardé: ${folderName}`);
+        const formData = new FormData();
+        formData.append('folderName', folderName);
+        formData.append('global', globalBlob, 'global.jpg');
+        faceBlobs.forEach(f => formData.append(`face_${f.index}`, f.blob, `visage_${f.index}.jpg`));
 
-    } catch (error) {
-        console.error('Erreur screenshot:', error);
+        await fetch('http://172.29.19.58:3000/screenshot', { method: 'POST', body: formData });
+        log(`OK: ${folderName}`);
+    } catch (e) {
+        console.error(e);
         log('Erreur capture');
     }
 }
 
-async function envoyerScreenshots(folderName, globalBlob, faceBlobs) {
-    const formData = new FormData();
-    formData.append('folderName', folderName);
-    formData.append('global', globalBlob, 'global.jpg');
-    
-    faceBlobs.forEach((face) => {
-        formData.append(`face_${face.index}`, face.blob, `visage_${face.index}.jpg`);
-    });
-
-    const response = await fetch('http://172.29.19.58:3000/screenshot', {
-        method: 'POST',
-        body: formData
-    });
-
-    if (!response.ok) throw new Error('Erreur serveur');
-    return await response.json();
-}
-
-// Charger les modèles
+// Charger modèles
 async function chargerModeles() {
     try {
         statusDiv.textContent = 'Chargement...';
-        log('Chargement des modèles...');
+        log('Chargement modèles...');
         
-        const modelURL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+        const url = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
         
-        await faceapi.nets.ssdMobilenetv1.loadFromUri(modelURL);
-        log('Modèle SSD chargé');
-        
-        await faceapi.nets.faceLandmark68Net.loadFromUri(modelURL);
-        log('Modèle Landmarks chargé');
-        
-        await faceapi.nets.ageGenderNet.loadFromUri(modelURL);
-        log('Modèle Age/Genre chargé');
-        
-        await faceapi.nets.faceExpressionNet.loadFromUri(modelURL);
-        log('Modèle Expressions chargé');
+        await Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri(url),
+            faceapi.nets.faceLandmark68Net.loadFromUri(url),
+            faceapi.nets.ageGenderNet.loadFromUri(url),
+            faceapi.nets.faceExpressionNet.loadFromUri(url)
+        ]);
         
         modelesCharges = true;
         statusDiv.textContent = 'Prêt';
         startBtn.disabled = false;
-        log('Tous les modèles sont chargés !');
-    } catch (error) {
-        console.error('Erreur chargement:', error);
+        log('Modèles OK');
+    } catch (e) {
+        console.error(e);
         statusDiv.textContent = 'Erreur';
-        log('Erreur: ' + error.message);
+        log('Erreur: ' + e.message);
     }
 }
 
-// Détecter les visages
+// Détection
 async function detecterVisages() {
-    if (!detectionActive || !img.complete || img.naturalWidth === 0) {
-        return;
-    }
+    if (!detectionActive || !img.complete || img.naturalWidth === 0) return;
 
     const now = Date.now();
-    if (now - lastDetectionTimestamp < DETECTION_INTERVAL) {
-        return;
-    }
+    if (now - lastDetectionTimestamp < DETECTION_INTERVAL) return;
     lastDetectionTimestamp = now;
 
-    // Mettre à jour la taille du canvas
     if (canvas.width !== img.width || canvas.height !== img.height) {
         canvas.width = img.width;
         canvas.height = img.height;
-        log(`Canvas redimensionné: ${img.width}x${img.height}`);
     }
 
-    const startDetect = performance.now();
+    const t0 = performance.now();
 
     try {
+        // TinyFaceDetector est plus rapide et souvent meilleur pour les visages de profil
         const detections = await faceapi
-            .detectAllFaces(img, new faceapi.SsdMobilenetv1Options({
-                minConfidence: 0.3,
-                maxResults: 20
+            .detectAllFaces(img, new faceapi.TinyFaceDetectorOptions({
+                inputSize: 416,
+                scoreThreshold: 0.3
             }))
             .withFaceLandmarks()
             .withAgeAndGender()
             .withFaceExpressions();
 
-        const detectTime = Math.round(performance.now() - startDetect);
-        if (latencyDiv) latencyDiv.textContent = `${detectTime}ms`;
+        if (latencyDiv) latencyDiv.textContent = `${Math.round(performance.now() - t0)}ms`;
 
         lastDetections = detections;
-        
-        // Log pour debug
-        if (detections.length > 0) {
-            log(`${detections.length} visage(s) détecté(s)`);
-        }
-        
-        // Dessiner
         dessinerDetections(detections);
 
-        // Stats
         faceCountDiv.textContent = detections.length;
         
         if (detections.length > 0) {
-            const avgConf = detections.reduce((sum, d) => sum + d.detection.score, 0) / detections.length;
-            avgConfidenceDiv.textContent = Math.round(avgConf * 100) + '%';
-            if (confidenceBar) confidenceBar.style.width = Math.round(avgConf * 100) + '%';
+            const avg = detections.reduce((s, d) => s + d.detection.score, 0) / detections.length;
+            avgConfidenceDiv.textContent = Math.round(avg * 100) + '%';
+            if (confidenceBar) confidenceBar.style.width = Math.round(avg * 100) + '%';
         } else {
             avgConfidenceDiv.textContent = '—';
             if (confidenceBar) confidenceBar.style.width = '0%';
@@ -239,117 +231,78 @@ async function detecterVisages() {
             lastDetectionTime = now;
         }
 
-    } catch (error) {
-        console.error('Erreur détection:', error);
-        log('Erreur: ' + error.message);
+    } catch (e) {
+        console.error(e);
     }
 }
 
-// Dessiner les détections
+// Dessiner - VERSION COMPACTE
 function dessinerDetections(detections) {
-    // Effacer le canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
-    if (detections.length === 0) return;
-
     detections.forEach((result, index) => {
         const box = result.detection.box;
-        const score = Math.round(result.detection.score * 100);
         const age = Math.round(result.age);
-        const gender = result.gender;
-        const genderProb = Math.round(result.genderProbability * 100);
-        const expression = getDominantExpression(result.expressions);
+        const faceId = getFaceId(box);
+        
+        // Genre stabilisé
+        const stable = getStableGender(faceId, result.gender, result.genderProbability);
+        const gender = stable.gender;
+        const genderProb = stable.probability;
+        
+        const emoji = getExpressionEmoji(result.expressions);
         
         // Couleurs
-        const color = gender === 'male' ? '#3b82f6' : '#ec4899';
-        const genderText = gender === 'male' ? 'Homme' : 'Femme';
-        const genderIcon = gender === 'male' ? '♂' : '♀';
+        const color = gender === 'male' ? '#2196F3' : '#E91E63';
+        const icon = gender === 'male' ? '♂' : '♀';
         
-        // ========== RECTANGLE PRINCIPAL ==========
+        // ===== RECTANGLE =====
         ctx.strokeStyle = color;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2;
         ctx.strokeRect(box.x, box.y, box.width, box.height);
         
-        // ========== BADGE NUMÉRO (haut gauche) ==========
-        ctx.fillStyle = color;
-        ctx.fillRect(box.x, box.y, 28, 24);
+        // ===== LABEL COMPACT EN HAUT =====
+        // Format: "♂ 25 😊" ou "♀ 32"
+        let label = `${icon} ${age}`;
+        if (emoji) label += ` ${emoji}`;
         
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 14px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(index + 1), box.x + 14, box.y + 17);
+        ctx.font = 'bold 12px Arial';
+        const textW = ctx.measureText(label).width;
+        const labelW = textW + 10;
+        const labelH = 20;
+        const labelX = box.x;
+        const labelY = box.y - labelH - 2;
+        
+        // Fond du label
+        ctx.fillStyle = color;
+        ctx.fillRect(labelX, labelY, labelW, labelH);
+        
+        // Texte
+        ctx.fillStyle = '#fff';
         ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, labelX + 5, labelY + labelH / 2);
         
-        // ========== BADGE GENRE (haut droite) ==========
-        if (genderProb > 70) {
-            ctx.fillStyle = color;
-            ctx.fillRect(box.x + box.width - 24, box.y, 24, 24);
-            
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 14px Arial';
-            ctx.textAlign = 'center';
-            ctx.fillText(genderIcon, box.x + box.width - 12, box.y + 17);
-            ctx.textAlign = 'left';
-        }
-        
-        // ========== PANNEAU INFO (en dessous) ==========
-        const panelX = box.x;
-        const panelY = box.y + box.height + 6;
-        const panelW = Math.max(box.width, 140);
-        const panelH = expression ? 70 : 52;
-        
-        // Fond blanc
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-        ctx.fillRect(panelX, panelY, panelW, panelH);
-        
-        // Bordure grise
-        ctx.strokeStyle = '#cccccc';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(panelX, panelY, panelW, panelH);
-        
-        // Barre colorée à gauche
+        // ===== PETIT INDICATEUR DE CONFIANCE (ligne fine en bas) =====
+        const confW = box.width * genderProb;
         ctx.fillStyle = color;
-        ctx.fillRect(panelX, panelY, 4, panelH);
-        
-        // Texte ligne 1: Genre + Age
-        ctx.fillStyle = '#000000';
-        ctx.font = 'bold 13px Arial';
-        ctx.fillText(`${genderIcon} ${genderText}, ${age} ans`, panelX + 10, panelY + 18);
-        
-        // Texte ligne 2: Confiance
-        ctx.fillStyle = '#555555';
-        ctx.font = '11px Arial';
-        ctx.fillText(`Confiance: ${score}%`, panelX + 10, panelY + 36);
-        
-        // Mini barre de confiance
-        ctx.fillStyle = '#e0e0e0';
-        ctx.fillRect(panelX + 85, panelY + 28, 45, 5);
-        ctx.fillStyle = color;
-        ctx.fillRect(panelX + 85, panelY + 28, 45 * score / 100, 5);
-        
-        // Texte ligne 3: Expression (si dispo)
-        if (expression) {
-            ctx.fillStyle = '#333333';
-            ctx.font = '12px Arial';
-            ctx.fillText(`${expression.emoji} ${expression.label}`, panelX + 10, panelY + 54);
-        }
+        ctx.globalAlpha = 0.5;
+        ctx.fillRect(box.x, box.y + box.height, confW, 3);
+        ctx.globalAlpha = 1;
     });
 }
 
 // Démarrer
 function demarrerStream() {
-    if (!modelesCharges) {
-        log('Modèles non chargés !');
-        return;
-    }
+    if (!modelesCharges) return;
 
     ws = new WebSocket(WS_URL);
-    log('Connexion WebSocket...');
+    log('Connexion...');
     if (networkStatus) networkStatus.textContent = 'Connexion...';
     
     ws.onopen = () => {
-        log('WebSocket connecté !');
-        statusDiv.textContent = 'Analyse active';
+        log('Connecté');
+        statusDiv.textContent = 'Actif';
         if (statusDot) statusDot.classList.add('active');
         if (networkStatus) networkStatus.textContent = 'Connecté';
         if (placeholder) placeholder.style.display = 'none';
@@ -358,32 +311,22 @@ function demarrerStream() {
         stopBtn.style.display = 'flex';
         screenshotBtn.style.display = 'flex';
         detectionActive = true;
+        genderHistory.clear();
     };
 
     ws.onmessage = async (event) => {
-        // Message texte (commande)
         if (typeof event.data === 'string') {
             try {
                 const data = JSON.parse(event.data);
-                if (data.action === 'TAKE_SCREENSHOT') {
-                    log('Screenshot demandé par Arduino');
-                    prendreScreenshot();
-                }
+                if (data.action === 'TAKE_SCREENSHOT') prendreScreenshot();
             } catch (e) {}
             return;
         }
 
-        // Message binaire (image)
         const url = URL.createObjectURL(event.data);
-        
-        if (img.src) {
-            URL.revokeObjectURL(img.src);
-        }
-        
+        if (img.src) URL.revokeObjectURL(img.src);
         img.src = url;
-        img.onload = () => {
-            detecterVisages();
-        };
+        img.onload = detecterVisages;
 
         frameCount++;
         const now = Date.now();
@@ -394,15 +337,13 @@ function demarrerStream() {
         }
     };
 
-    ws.onerror = (error) => {
-        console.error('WebSocket erreur:', error);
-        statusDiv.textContent = 'Erreur connexion';
+    ws.onerror = () => {
+        statusDiv.textContent = 'Erreur';
         if (networkStatus) networkStatus.textContent = 'Erreur';
-        log('Erreur WebSocket');
+        log('Erreur connexion');
     };
 
     ws.onclose = () => {
-        log('WebSocket fermé');
         if (detectionActive) {
             statusDiv.textContent = 'Déconnecté';
             if (networkStatus) networkStatus.textContent = 'Déconnecté';
@@ -413,11 +354,9 @@ function demarrerStream() {
 // Arrêter
 function arreterStream() {
     detectionActive = false;
-    if (ws) {
-        ws.close();
-        ws = null;
-    }
+    if (ws) { ws.close(); ws = null; }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    genderHistory.clear();
     if (placeholder) placeholder.style.display = 'block';
     if (videoActive) videoActive.style.display = 'none';
     startBtn.style.display = 'flex';
@@ -429,13 +368,11 @@ function arreterStream() {
     log('Arrêté');
 }
 
-// Events
 startBtn.addEventListener('click', demarrerStream);
 stopBtn.addEventListener('click', arreterStream);
 screenshotBtn.addEventListener('click', prendreScreenshot);
 
-// Init
 document.addEventListener('DOMContentLoaded', () => {
-    log('Initialisation...');
+    log('Init...');
     chargerModeles();
 });
