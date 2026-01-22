@@ -17,15 +17,13 @@ const ARDUINO_TCP_PORT = process.env.ARDUINO_TCP_PORT || 3001;
 
 const upload = multer({ storage: multer.memoryStorage() });
 
+// --- SERVEUR TCP POUR ARDUINO ---
 const arduinoServer = net.createServer((socket) => {
     socket.on('data', (data) => {
         if (data.toString().trim() === "aabbccddeeff001a2b3c4d5e080045") {
             console.log("🚀 Ordre Arduino : TAKE_SCREENSHOT");
-            console.log(`📊 Clients connectés: ${wss.clients.size}`);
-            
             const screenshotMsg = JSON.stringify({ action: 'TAKE_SCREENSHOT' });
             
-            // Envoyer le message plusieurs fois pour s'assurer qu'il passe au milieu des images
             for (let i = 0; i < 3; i++) {
                 setTimeout(() => {
                     let sentCount = 0;
@@ -40,7 +38,7 @@ const arduinoServer = net.createServer((socket) => {
                         }
                     });
                     console.log(`✉️  Tentative ${i + 1}: ${sentCount} client(s) atteint(s)`);
-                }, i * 50); // 50ms entre chaque tentative
+                }, i * 50);
             }
         }
     });
@@ -49,9 +47,18 @@ arduinoServer.listen(ARDUINO_TCP_PORT, '0.0.0.0');
 
 // --- ROUTES ---
 app.use(express.static('./'));
+
 app.post('/screenshot', upload.any(), (req, res) => {
+    // 1. VERIFICATION : Si aucun fichier n'est joint, on renvoie une erreur 400
+    if (!req.files || req.files.length === 0) {
+        console.warn('⚠️ Requête rejetée : Aucun fichier reçu');
+        return res.status(400).json({ 
+            success: false, 
+            error: 'Aucun fichier' 
+        });
+    }
+
     const folderName = req.body.folderName || 'auto_' + Date.now();
-    // Corriger le chemin pour pointer vers /var/www/html/screen au lieu de /var/www/html/back/screen
     const screenDir = path.join(__dirname, '..', 'screen', folderName);
     
     console.log(`📁 Sauvegarde screenshot dans: ${screenDir}`);
@@ -59,11 +66,6 @@ app.post('/screenshot', upload.any(), (req, res) => {
     if (!fs.existsSync(screenDir)) {
         fs.mkdirSync(screenDir, { recursive: true });
         console.log(`✅ Dossier créé: ${screenDir}`);
-    }
-    
-    if (!req.files || req.files.length === 0) {
-        console.warn('⚠️ Aucun fichier reçu');
-        return res.json({ success: false, error: 'Aucun fichier' });
     }
     
     req.files.forEach(file => {
@@ -92,7 +94,6 @@ camStream.on('data', (chunk) => {
         if (start !== -1 && end !== -1 && end > start) {
             const frame = buffer.slice(start, end + 2);
             buffer = buffer.slice(end + 2);
-            // ENVOI À TOUT LE MONDE (Navigateur + Bot)
             wss.clients.forEach(c => { 
                 if (c.readyState === WebSocket.OPEN) {
                     try {
@@ -108,10 +109,6 @@ camStream.on('data', (chunk) => {
 
 camStream.on('error', (err) => {
     console.error('❌ Erreur flux caméra:', err.message);
-    setTimeout(() => {
-        console.log('🔄 Tentative reconnexion caméra...');
-        // La caméra se reconnectera via forever: true
-    }, 5000);
 });
 
 server.listen(WEB_PORT, '0.0.0.0', () => console.log(`Serveur prêt sur le port ${WEB_PORT}`));
